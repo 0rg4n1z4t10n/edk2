@@ -96,3 +96,16 @@ jobs:
           "/tmp/vst/Virtio Serial Test.app/Contents/MacOS/vztest" "/tmp/vst/Virtio Serial Test.app/Contents/Resources" | tee result.txt
           for i in out/*.img; do d=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$i" | awk 'NR==1{print $1}'); mkdir -p m; mount -t msdos "$d" m && { echo "-- $i"; tr -d '\r' < m/VSER.TXT; umount m; }; hdiutil detach -quiet "$d"; done
           grep -q "^PASS patched driver, serial port" result.txt
+  release:
+    needs: plan
+    if: contains(needs.plan.outputs.only, 'release ')
+    runs-on: ubuntu-24.04
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: VirtioSerialTest, run-id: 51426540884, github-token: '${{ github.token }}' }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          sha256sum VirtioSerialTest.dmg
+          gh release create virtio-serial-test-v0.0.1 VirtioSerialTest.dmg -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title "Virtio Serial Test 0.0.1" --notes-file vmtest/mac/RELEASE.md
