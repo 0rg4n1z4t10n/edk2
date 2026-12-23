@@ -1,5 +1,5 @@
 {
- "ref": "virtio-serial-queues-before-driver-ok",
+ "ref": "88dc993adbe75345aec90b70e0c322a56adfc573",
  "force": false,
  "only": "Win VS2026 TARGET_UNIT_TEST|Linux GCC TARGET_UNIT_TEST|Linux GCC TARGET_PLATFORMS|QEMU_RISCV64_DEBUG"
 }
