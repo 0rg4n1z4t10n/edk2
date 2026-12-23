@@ -10,5 +10,5 @@ for i in $(seq 90); do ssh -p 2222 $S root@127.0.0.1 true 2>/dev/null && break; 
 tar cf - -C "$here" ptyrun.c bhyve-guest.sh -C "$(realpath $fw)" {stock,fix}/{BHYVE_CODE,BHYVE_CODE-named,BHYVE_VARS}.fd plain-x86_64.img | ssh -p 2222 $S root@127.0.0.1 'mkdir -p /root/t; tar xf - -C /root/t'
 timeout 900 ssh -p 2222 $S root@127.0.0.1 'sh /root/t/bhyve-guest.sh'
 ssh -p 2222 $S root@127.0.0.1 'cd /root/t; tar cf - *.console *.log' | tar xf -; tail -30 freebsd.log
-"$here/vsercheck.py" *-named.console; for v in stock stock-named fix fix-named; do echo "-- $v"; head -c 1500 $v.log; tr -d '\r' < $v.log | grep -a "^VSER" | cut -c1-200; done
+export MIN=8; "$here/vsercheck.py" *-named.console; for v in stock stock-named fix fix-named; do echo "-- $v"; head -c 1500 $v.log; tr -d '\r' < $v.log | grep -a "^VSER" | cut -c1-200; done
 [ -n "$("$here/vsercheck.py" fix-named.console | grep ^PASS)" ]

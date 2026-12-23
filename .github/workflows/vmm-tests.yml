@@ -7,7 +7,7 @@ permissions:
   contents: read
 env:
   STOCK: b37246cc400dba92e9e83cdece0ea544af20094e
-  FIX: 9b15705442b697074c5fa0a314efd1be52b3944a
+  FIX: 46f7ed413e759f0efd40537ed40e5b780331068e
 jobs:
   plan:
     runs-on: ubuntu-24.04

@@ -32,7 +32,7 @@ int main(int argc,char**argv){
     }
     struct pollfd f={m,POLLIN,0}; poll(&f,1,5);
     ssize_t n=read(m,buf,sizeof buf); if(n>0&&write(out,buf,n)<0)perror("write");
-    if(!line[off]&&now()>next){sprintf(line,"HOST-%06d\n",++seq);off=0;next=now()+.02;}
+    if(!line[off]&&now()>next){sprintf(line,"HOST-%06d\n",++seq);off=0;next=now()+(getenv("PERIOD")?atof(getenv("PERIOD")):.02);}
     if(line[off]){n=write(m,line+off,strlen(line+off));if(n>0)off+=n;}
     if(waitpid(p,&st,WNOHANG)==p){while((n=read(m,buf,sizeof buf))>0)if(write(out,buf,n)<0)break;fprintf(stderr,"exit %d signal %d\n",WEXITSTATUS(st),WTERMSIG(st));return 0;}
     if(now()>end){kill(-p,SIGKILL);waitpid(p,&st,0);fprintf(stderr,"killed after the time limit\n");return 1;}
