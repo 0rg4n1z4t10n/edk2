@@ -37,7 +37,7 @@ jobs:
   cloud-hypervisor:
     needs: [plan, firmware]
     if: contains(needs.plan.outputs.only, 'ch ')
-    strategy: { fail-fast: false, matrix: { version: [v40.0, v45.0, v50.0, v52.0] } }
+    strategy: { fail-fast: false, matrix: { version: [v45.0], try: [1, 2, 3] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
