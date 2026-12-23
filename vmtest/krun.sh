@@ -12,10 +12,10 @@ cat > r/init <<'I'
 /bin/busybox --install -s /bin; export PATH=/bin LD_LIBRARY_PATH=/lib
 mount -t devtmpfs dev /dev; mount -t proc proc /proc; mount -t sysfs sys /sys; mkdir -p /dev/pts /dev/shm /tmp; mount -t devpts pts /dev/pts; mount -t tmpfs tmp /work; mount -t tmpfs tmp /tmp
 cd /work; tar xf /dev/vda; ip link set lo up; ls -la /dev/kvm
-for v in stock fix; do for p in "" two; do cp plain-arm64.img d.img; SERIAL=krun-$v$p.serial ptyrun 130 krun-$v$p.console krunfw $v/CLOUDHV_EFI.fd d.img $p 2> krun-$v$p.log; echo "== krun-$v$p: $(tail -1 krun-$v$p.log), $(wc -c < krun-$v$p.console) bytes, up $(cut -d. -f1 /proc/uptime) s"; dd if=d.img of=krun-$v$p.img bs=1M count=8 2>/dev/null; done; done
+for v in stock fix; do for p in "" two; do cp plain-arm64.img d.img; SERIAL=krun-$v$p.serial ptyrun 130 krun-$v$p.console krunfw $v/KRUN_EFI.fd d.img $p 2> krun-$v$p.log; echo "== krun-$v$p: $(tail -1 krun-$v$p.log), $(wc -c < krun-$v$p.console) bytes, up $(cut -d. -f1 /proc/uptime) s"; dd if=d.img of=krun-$v$p.img bs=1M count=8 2>/dev/null; done; done
 tar cf /dev/vdb *.console *.log *.serial; sync; poweroff -f
 I
-chmod +x r/init; (cd r && find . | cpio -o -H newc 2>/dev/null | gzip -1 > ../ir.gz); tar cf in.tar -C $fw plain-arm64.img stock/CLOUDHV_EFI.fd fix/CLOUDHV_EFI.fd; truncate -s 64M in.tar out.tar; truncate -s 128M in.tar
+chmod +x r/init; (cd r && find . | cpio -o -H newc 2>/dev/null | gzip -1 > ../ir.gz); tar cf in.tar -C $fw plain-arm64.img stock/KRUN_EFI.fd fix/KRUN_EFI.fd; truncate -s 64M in.tar out.tar; truncate -s 128M in.tar
 timeout 900 qemu-system-aarch64 -M virt,virtualization=on,gic-version=3 -cpu max,pauth-impdef=on -accel tcg,thread=multi -smp 3 -m 4096 -nographic -net none -kernel $V -initrd ir.gz -append "console=ttyAMA0 quiet panic=5" -drive if=none,id=a,format=raw,file=in.tar -device virtio-blk-pci,drive=a -drive if=none,id=b,format=raw,file=out.tar -device virtio-blk-pci,drive=b < /dev/null | tr -d '\r' | tail -40
 tar xf out.tar; for f in krun-*.log; do echo "-- $f"; head -c 1500 $f; done; for f in krun-*.serial; do echo "-- $f $(wc -c < $f)"; tr -d "\r" < $f | grep -a . | grep -a -m1 -B25 -A22 "xception at" | cut -c1-200 || true; tail -3 $f; done; $here/vsercheck.py krun-*.console || true
 [ -n "$($here/vsercheck.py krun-fix.console | grep ^PASS)" ]
