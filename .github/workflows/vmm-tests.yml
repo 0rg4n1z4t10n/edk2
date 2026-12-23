@@ -69,7 +69,7 @@ jobs:
   mac-app:
     needs: [plan, firmware]
     if: contains(needs.plan.outputs.only, 'vz ')
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -85,7 +85,7 @@ jobs:
         with: { name: VirtioSerialTest, path: vmtest/mac/VirtioSerialTest.dmg, retention-days: 30 }
   virtualization-framework:
     needs: mac-app
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel, macos-15, macos-26, xcode-27] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel, macos-26] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
