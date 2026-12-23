@@ -7,7 +7,7 @@ permissions:
   contents: read
 env:
   STOCK: b37246cc400dba92e9e83cdece0ea544af20094e
-  FIX: 46f7ed413e759f0efd40537ed40e5b780331068e
+  FIX: a0d858cd74ff26239e6d334704803346746521bf
 jobs:
   plan:
     runs-on: ubuntu-24.04
@@ -48,7 +48,7 @@ jobs:
   bhyve:
     needs: [plan, firmware]
     if: contains(needs.plan.outputs.only, 'bhyve ')
-    strategy: { fail-fast: false, matrix: { release: ['14.5', '15.2'] } }
+    strategy: { fail-fast: false, matrix: { release: ['14.5', '15.2'], try: [1, 2, 3] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
