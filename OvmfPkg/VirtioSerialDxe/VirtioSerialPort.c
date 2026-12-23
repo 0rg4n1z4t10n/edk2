@@ -202,7 +202,7 @@ VirtioSerialIoWrite (
     return EFI_SUCCESS;
   }
 
-  VirtioSerialRingClearTx (SerialIo->Dev, PortTx (SerialIo->PortId));
+  VirtioSerialRingClear (SerialIo->Dev, PortTx (SerialIo->PortId));
 
   OldTpl = gBS->RaiseTPL (TPL_NOTIFY);
   if (SerialIo->WriteOffset &&
@@ -413,37 +413,50 @@ VirtioSerialIoUninit (
 
 EFI_STATUS
 EFIAPI
+VirtioSerialPortInitRings (
+  IN OUT VIRTIO_SERIAL_DEV  *Dev,
+  IN     UINT32             PortId
+  )
+{
+  EFI_STATUS  Status;
+
+  Status = VirtioSerialInitRing (Dev, PortRx (PortId), PORT_RX_BUFSIZE);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  return VirtioSerialInitRing (Dev, PortTx (PortId), PORT_TX_BUFSIZE);
+}
+
+EFI_STATUS
+EFIAPI
 VirtioSerialPortAdd (
   IN OUT VIRTIO_SERIAL_DEV  *Dev,
   IN     UINT32             PortId
   )
 {
   VIRTIO_SERIAL_PORT  *Port = Dev->Ports + PortId;
-  EFI_STATUS          Status;
 
   if (Port->Ready) {
     return EFI_SUCCESS;
   }
 
-  Status = VirtioSerialInitRing (Dev, PortRx (PortId), PORT_RX_BUFSIZE);
-  if (EFI_ERROR (Status)) {
-    goto Failed;
-  }
-
-  Status = VirtioSerialInitRing (Dev, PortTx (PortId), PORT_TX_BUFSIZE);
-  if (EFI_ERROR (Status)) {
-    goto Failed;
+  if (!Dev->Rings[PortRx (PortId)].Ready || !Dev->Rings[PortTx (PortId)].Ready) {
+    return EFI_NOT_READY;
   }
 
   UnicodeSPrint (Port->Name, sizeof (Port->Name), L"Port #%d", PortId);
-  VirtioSerialRingFillRx (Dev, PortRx (PortId));
+  if (Port->RxFilled) {
+    VirtioSerialRingClear (Dev, PortRx (PortId));
+    Dev->VirtIo->SetQueueNotify (Dev->VirtIo, PortRx (PortId));
+  } else {
+    VirtioSerialRingFillRx (Dev, PortRx (PortId));
+    Port->RxFilled = TRUE;
+  }
+
   Port->Ready = TRUE;
 
   return EFI_SUCCESS;
-
-Failed:
-  VirtioSerialUninitRing (Dev, PortRx (PortId));
-  return Status;
 }
 
 VOID
@@ -508,7 +521,5 @@ VirtioSerialPortRemove (
     Port->SerialIo = NULL;
   }
 
-  VirtioSerialUninitRing (Dev, PortRx (PortId));
-  VirtioSerialUninitRing (Dev, PortTx (PortId));
   Port->Ready = FALSE;
 }

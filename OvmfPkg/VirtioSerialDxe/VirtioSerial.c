@@ -82,7 +82,7 @@ VirtioSerialTxControl (
     Control.Value
     ));
 
-  VirtioSerialRingClearTx (Dev, VIRTIO_SERIAL_Q_TX_CTRL);
+  VirtioSerialRingClear (Dev, VIRTIO_SERIAL_Q_TX_CTRL);
   return VirtioSerialRingSendBuffer (Dev, VIRTIO_SERIAL_Q_TX_CTRL, &Control, sizeof (Control), TRUE);
 }
 
@@ -227,6 +227,8 @@ VirtioSerialInit (
   EFI_STATUS  Status;
   UINT64      Features;
   UINTN       Retries;
+  UINT32      MaxPorts;
+  UINT32      PortId;
 
   //
   // Execute virtio-0.9.5, 2.2.1 Device Initialization Sequence.
@@ -290,14 +292,19 @@ VirtioSerialInit (
     (Features & VIRTIO_SERIAL_F_MULTIPORT) ? " multiport" : ""
     ));
 
+  MaxPorts = 1;
   if (Features & VIRTIO_SERIAL_F_MULTIPORT) {
-    Dev->VirtIo->ReadDevice (
-                   Dev->VirtIo,
-                   OFFSET_OF (VIRTIO_SERIAL_CONFIG, MaxPorts),
-                   sizeof (Dev->Config.MaxPorts),
-                   sizeof (Dev->Config.MaxPorts),
-                   &Dev->Config.MaxPorts
-                   );
+    Status = Dev->VirtIo->ReadDevice (
+                            Dev->VirtIo,
+                            OFFSET_OF (VIRTIO_SERIAL_CONFIG, MaxPorts),
+                            sizeof (Dev->Config.MaxPorts),
+                            sizeof (Dev->Config.MaxPorts),
+                            &Dev->Config.MaxPorts
+                            );
+    if (EFI_ERROR (Status)) {
+      goto Failed;
+    }
+
     DEBUG ((
       DEBUG_INFO,
       "%a:%d: max device ports: %d\n",
@@ -305,6 +312,7 @@ VirtioSerialInit (
       __LINE__,
       Dev->Config.MaxPorts
       ));
+    MaxPorts = MIN (Dev->Config.MaxPorts, MAX_PORTS);
   }
 
   Status = VirtioSerialInitRing (Dev, VIRTIO_SERIAL_Q_RX_CTRL, CTRL_RX_BUFSIZE);
@@ -315,6 +323,13 @@ VirtioSerialInit (
   Status = VirtioSerialInitRing (Dev, VIRTIO_SERIAL_Q_TX_CTRL, CTRL_TX_BUFSIZE);
   if (EFI_ERROR (Status)) {
     goto Failed;
+  }
+
+  for (PortId = 0; PortId < MaxPorts; PortId++) {
+    Status = VirtioSerialPortInitRings (Dev, PortId);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a:%d: port-id %d: %r\n", __func__, __LINE__, PortId, Status));
+    }
   }
 
   //

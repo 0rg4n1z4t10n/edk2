@@ -56,6 +56,7 @@ struct _VIRTIO_SERIAL_PORT {
   BOOLEAN                      Ready;
   BOOLEAN                      Console;
   BOOLEAN                      DeviceOpen;
+  BOOLEAN                      RxFilled;
 
   CHAR16                       Name[32];
 
@@ -150,7 +151,7 @@ VirtioSerialRingFillRx (
 
 VOID
 EFIAPI
-VirtioSerialRingClearTx (
+VirtioSerialRingClear (
   IN OUT VIRTIO_SERIAL_DEV  *Dev,
   IN     UINT16             Index
   );
@@ -184,6 +185,13 @@ VirtioSerialRingGetBuffer (
 //
 // VirtioSerialPort.c
 //
+
+EFI_STATUS
+EFIAPI
+VirtioSerialPortInitRings (
+  IN OUT VIRTIO_SERIAL_DEV  *Dev,
+  IN     UINT32             PortId
+  );
 
 EFI_STATUS
 EFIAPI

@@ -228,7 +228,7 @@ VirtioSerialRingFillRx (
 
 VOID
 EFIAPI
-VirtioSerialRingClearTx (
+VirtioSerialRingClear (
   IN OUT VIRTIO_SERIAL_DEV  *Dev,
   IN     UINT16             Index
   )
