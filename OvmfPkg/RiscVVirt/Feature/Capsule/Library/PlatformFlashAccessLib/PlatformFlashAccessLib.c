@@ -145,9 +145,9 @@ PerformFlashWriteWithProgress (
     if ((Status != EFI_SUCCESS) || (NumByte != BLOCK_SIZE)) {
       DEBUG ((
         DEBUG_ERROR,
-        "Sector - 0x%x - update failed (bytes written)...\n",
+        "Sector - 0x%x - update failed: %r\n",
         Index,
-        NumByte
+        Status
         ));
       break;
     }
