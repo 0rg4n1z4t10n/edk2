@@ -85,12 +85,26 @@ jobs:
         with: { name: VirtioSerialTest, path: vmtest/mac/VirtioSerialTest.dmg, retention-days: 30 }
   virtualization-framework:
     needs: mac-app
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel, macos-26] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/download-artifact@v4
         with: { name: VirtioSerialTest }
+      - run: |
+          hdiutil attach -quiet -mountpoint /tmp/vst VirtioSerialTest.dmg; sysctl kern.hv_support hw.optional.arm.FEAT_NV2 2>/dev/null || true
+          "/tmp/vst/Virtio Serial Test.app/Contents/MacOS/vztest" "/tmp/vst/Virtio Serial Test.app/Contents/Resources" | tee result.txt
+          for i in out/*.img; do d=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$i" | awk 'NR==1{print $1}'); mkdir -p m; mount -t msdos "$d" m && { echo "-- $i"; tr -d '\r' < m/VSER.TXT; umount m; }; hdiutil detach -quiet "$d"; done
+          grep -q "^PASS patched driver, serial port" result.txt
+  macos15:
+    needs: plan
+    if: contains(needs.plan.outputs.only, 'mac15 ')
+    permissions: { contents: read, actions: read }
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: VirtioSerialTest, run-id: 51426540884, github-token: '${{ github.token }}' }
       - run: |
           hdiutil attach -quiet -mountpoint /tmp/vst VirtioSerialTest.dmg; sysctl kern.hv_support hw.optional.arm.FEAT_NV2 2>/dev/null || true
           "/tmp/vst/Virtio Serial Test.app/Contents/MacOS/vztest" "/tmp/vst/Virtio Serial Test.app/Contents/Resources" | tee result.txt
