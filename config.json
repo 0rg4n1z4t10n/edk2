@@ -1,5 +1,5 @@
 {
  "ref": "2133b754ac9a6a74a66030091ba9ac441d539d2e",
  "force": false,
- "only": "OVMF_X64_NOOPT"
+ "only": "."
 }
