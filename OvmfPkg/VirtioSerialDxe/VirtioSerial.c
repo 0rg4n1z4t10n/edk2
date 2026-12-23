@@ -313,22 +313,25 @@ VirtioSerialInit (
       Dev->Config.MaxPorts
       ));
     MaxPorts = MIN (Dev->Config.MaxPorts, MAX_PORTS);
-  }
 
-  Status = VirtioSerialInitRing (Dev, VIRTIO_SERIAL_Q_RX_CTRL, CTRL_RX_BUFSIZE);
-  if (EFI_ERROR (Status)) {
-    goto Failed;
-  }
+    Status = VirtioSerialInitRing (Dev, VIRTIO_SERIAL_Q_RX_CTRL, CTRL_RX_BUFSIZE);
+    if (EFI_ERROR (Status)) {
+      goto Failed;
+    }
 
-  Status = VirtioSerialInitRing (Dev, VIRTIO_SERIAL_Q_TX_CTRL, CTRL_TX_BUFSIZE);
-  if (EFI_ERROR (Status)) {
-    goto Failed;
+    Status = VirtioSerialInitRing (Dev, VIRTIO_SERIAL_Q_TX_CTRL, CTRL_TX_BUFSIZE);
+    if (EFI_ERROR (Status)) {
+      goto Failed;
+    }
   }
 
   for (PortId = 0; PortId < MaxPorts; PortId++) {
     Status = VirtioSerialPortInitRings (Dev, PortId);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "%a:%d: port-id %d: %r\n", __func__, __LINE__, PortId, Status));
+      if (!(Features & VIRTIO_SERIAL_F_MULTIPORT)) {
+        goto Failed;
+      }
     }
   }
 
@@ -350,6 +353,13 @@ VirtioSerialInit (
   Status       = Dev->VirtIo->SetDeviceStatus (Dev->VirtIo, NextDevStat);
   if (EFI_ERROR (Status)) {
     goto Failed;
+  }
+
+  if (!(Features & VIRTIO_SERIAL_F_MULTIPORT)) {
+    VirtioSerialPortAdd (Dev, 0);
+    Dev->Ports[0].DeviceOpen = TRUE;
+    VirtioSerialPortSetConsole (Dev, 0);
+    return EFI_SUCCESS;
   }
 
   VirtioSerialRingFillRx (Dev, VIRTIO_SERIAL_Q_RX_CTRL);
@@ -416,7 +426,9 @@ VirtioSerialUninit (
 {
   UINT32  PortId;
 
-  gBS->CloseEvent (Dev->Timer);
+  if (Dev->Timer != NULL) {
+    gBS->CloseEvent (Dev->Timer);
+  }
 
   //
   // Reset the virtual device -- see virtio-0.9.5, 2.2.2.1 Device Status. When
