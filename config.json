@@ -1,5 +1,5 @@
 {
- "ref": "a0d858cd74ff26239e6d334704803346746521bf",
- "force": false,
- "only": ""
+ "ref": "2133b754ac9a6a74a66030091ba9ac441d539d2e",
+ "force": true,
+ "only": "UEFIPAYLOAD|UPL|UNIT_TEST|TARGET_PLATFORMS"
 }
