@@ -96,6 +96,19 @@ jobs:
           "/tmp/vst/Virtio Serial Test.app/Contents/MacOS/vztest" "/tmp/vst/Virtio Serial Test.app/Contents/Resources" | tee result.txt
           for i in out/*.img; do d=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$i" | awk 'NR==1{print $1}'); mkdir -p m; mount -t msdos "$d" m && { echo "-- $i"; tr -d '\r' < m/VSER.TXT; umount m; }; hdiutil detach -quiet "$d"; done
           grep -q "^PASS patched driver, serial port" result.txt
+  app:
+    needs: plan
+    if: contains(needs.plan.outputs.only, 'app ')
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: VirtioSerialTest, run-id: 51426540884, github-token: '${{ github.token }}' }
+      - run: |
+          hdiutil attach -quiet -mountpoint /tmp/vst VirtioSerialTest.dmg; cp -R "/tmp/vst/Virtio Serial Test.app" /Applications/; open "/Applications/Virtio Serial Test.app"
+          sleep 100; pgrep -l vztest; screencapture -x s.png; sips -s format jpeg -s formatOptions 45 -Z 1100 s.png --out s.jpg > /dev/null
+          echo "JPG $(base64 -i s.jpg | tr -d '\n' | fold -w 4000 | sed 's/^/J /')"; ls ~/Library/Logs/DiagnosticReports
   release:
     needs: plan
     if: contains(needs.plan.outputs.only, 'release ')
