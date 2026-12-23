@@ -122,6 +122,8 @@ jobs:
           stuart_update $args
           python BaseTools/Edk2ToolsBuild.py -t $TC
           stuart_ci_build $args $EXTRA
+      - run: dnf install -y llvm clang llvm-libs llvm-devel lldb
+        if: matrix.j.name == 'Linux GCC UPL_DEBUG'
       - &plat
         name: Platform build
         if: matrix.j.kind == 'plat' && steps.eval.outputs.count != '0'

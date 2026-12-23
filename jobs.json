@@ -1972,5 +1972,33 @@
   "file": "EmulatorPkg/PlatformCI/PlatformBuild.py",
   "flags": "BLD_*_SECURE_BOOT_ENABLE=TRUE BLD_*_NO_PLATFORM_BOOT_DELAYS",
   "run_flags": "MAKE_STARTUP_NSH=TRUE"
+ },
+ {
+  "kind": "plat",
+  "name": "Linux GCC UPL_DEBUG",
+  "win": false,
+  "tc": "GCC",
+  "pkgs": "UefiPayloadPkg",
+  "target": "DEBUG",
+  "arch": "X64",
+  "extra": "",
+  "run": false,
+  "file": "UefiPayloadPkg/PlatformCI/PlatformBuild.py",
+  "flags": "FIT_BUILD=FALSE",
+  "run_flags": ""
+ },
+ {
+  "kind": "plat",
+  "name": "Win VS2026 UPL_DEBUG",
+  "win": true,
+  "tc": "VS2026",
+  "pkgs": "UefiPayloadPkg",
+  "target": "DEBUG",
+  "arch": "X64",
+  "extra": "",
+  "run": false,
+  "file": "UefiPayloadPkg/PlatformCI/PlatformBuild.py",
+  "flags": "FIT_BUILD=FALSE",
+  "run_flags": ""
  }
 ]
