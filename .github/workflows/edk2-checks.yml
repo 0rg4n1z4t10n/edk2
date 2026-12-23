@@ -1,0 +1,209 @@
+name: edk2 checks
+run-name: "edk2 checks: ${{ github.event.head_commit.message }}"
+
+on:
+  push:
+    branches: ['ci/**']
+
+permissions:
+  contents: read
+
+env:
+  FORCE_COLOR: 0
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      ref: ${{ steps.p.outputs.ref }}
+      force: ${{ steps.p.outputs.force }}
+      linux: ${{ steps.p.outputs.linux }}
+      windows: ${{ steps.p.outputs.windows }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          python3 - <<'P' >> "$GITHUB_OUTPUT"
+          import json, re
+          c = json.load(open('config.json'))
+          jobs = [j for j in json.load(open('jobs.json')) if re.search(c['only'], j['name'] + ' ' + j['pkgs'])]
+          print('ref=' + c['ref'])
+          print('force=' + str(c['force']).lower())
+          print('linux=' + json.dumps([j for j in jobs if not j['win']]))
+          print('windows=' + json.dumps([j for j in jobs if j['win']]))
+          P
+
+  patchcheck:
+    needs: plan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          fetch-depth: 30
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git fetch --depth 30 origin master:refs/heads/base-master
+          git log --oneline base-master..HEAD
+          python BaseTools/Scripts/PatchCheck.py base-master..HEAD
+
+  linux:
+    needs: plan
+    if: needs.plan.outputs.linux != '[]'
+    name: ${{ matrix.j.name }}
+    runs-on: ubuntu-24.04
+    container: ghcr.io/tianocore/containers/fedora-45-test:7fa47b1
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        j: ${{ fromJSON(needs.plan.outputs.linux) }}
+    defaults:
+      run:
+        shell: bash
+    env: &env
+      KIND: ${{ matrix.j.kind }}
+      TC: ${{ matrix.j.tc }}
+      PKGS: ${{ matrix.j.pkgs }}
+      TARGETS: ${{ matrix.j.target }}
+      ARCH: ${{ matrix.j.arch }}
+      EXTRA: ${{ matrix.j.extra }}
+      FILE: ${{ matrix.j.file }}
+      FLAGS: ${{ matrix.j.flags }}
+      RUN_FLAGS: ${{ matrix.j.run_flags }}
+      FORCE: ${{ needs.plan.outputs.force }}
+    steps:
+      - run: git config --global --add safe.directory '*'
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          fetch-depth: 30
+      - run: |
+          virtualenv ~/venv
+          . ~/venv/bin/activate
+          echo "VIRTUAL_ENV=$VIRTUAL_ENV" >> "$GITHUB_ENV"
+          echo "$VIRTUAL_ENV/bin" >> "$GITHUB_PATH"
+          pip install -r pip-requirements.txt --upgrade
+      - &eval
+        id: eval
+        name: Packages to build
+        shell: bash
+        run: |
+          git fetch --depth 30 origin master:refs/remotes/origin/master
+          echo "pkgs=$PKGS" >> "$GITHUB_OUTPUT"
+          echo "count=1" >> "$GITHUB_OUTPUT"
+          if [ "$FORCE" != true ]; then
+            if [ "$KIND" = pkg ]; then
+              stuart_pr_eval -c .pytool/CISettings.py -p $PKGS --pr-target origin/master --output-csv-format-string "@@pkgs={pkgcsv}" --output-count-format-string "@@count={pkgcount}" | tee eval.txt
+            else
+              stuart_pr_eval -c $FILE -t $TARGETS -a $ARCH --pr-target origin/master --output-count-format-string "@@count={pkgcount}" | tee eval.txt
+            fi
+            tr -d '\r' < eval.txt | sed -n 's/^.*@@//p' >> "$GITHUB_OUTPUT"
+            rm eval.txt
+          fi
+      - uses: actions/setup-node@v4
+        if: matrix.j.kind == 'pkg' && steps.eval.outputs.count != '0'
+        with:
+          node-version: 24
+      - run: npm install -g cspell@10.0.0
+        if: matrix.j.kind == 'pkg' && steps.eval.outputs.count != '0'
+      - &pkg
+        name: Package build and tests
+        if: matrix.j.kind == 'pkg' && steps.eval.outputs.count != '0'
+        shell: bash
+        env:
+          BUILD_PKGS: ${{ steps.eval.outputs.pkgs }}
+        run: |
+          args="-c .pytool/CISettings.py -p $BUILD_PKGS -t $TARGETS -a $ARCH TOOL_CHAIN_TAG=$TC"
+          stuart_setup $args
+          stuart_update $args
+          python BaseTools/Edk2ToolsBuild.py -t $TC
+          stuart_ci_build $args $EXTRA
+      - &plat
+        name: Platform build
+        if: matrix.j.kind == 'plat' && steps.eval.outputs.count != '0'
+        shell: bash
+        run: |
+          stuart_setup -c $FILE TOOL_CHAIN_TAG=$TC -t $TARGETS -a $ARCH $FLAGS
+          stuart_update -c $FILE TOOL_CHAIN_TAG=$TC -t $TARGETS -a $ARCH $FLAGS
+          python BaseTools/Edk2ToolsBuild.py -t $TC
+          if [ "$RUNNER_OS" = Windows ] && [ "$PKGS" = OvmfPkg ]; then choco install qemu --version=2023.7.25; fi
+          stuart_build -c $FILE TOOL_CHAIN_TAG=$TC TARGET=$TARGETS -a $ARCH $FLAGS
+      - &boot
+        name: Run to shell
+        if: matrix.j.kind == 'plat' && matrix.j.run && steps.eval.outputs.count != '0'
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then export PATH="/c/Program Files/qemu:$PATH"; fi
+          stuart_build -c $FILE TOOL_CHAIN_TAG=$TC TARGET=$TARGETS -a $ARCH $FLAGS $RUN_FLAGS --FlashOnly
+      - &junit
+        name: Test results
+        if: always() && matrix.j.kind == 'pkg' && steps.eval.outputs.count != '0'
+        shell: bash
+        run: |
+          python - <<'P'
+          import glob, xml.etree.ElementTree as E
+          for f in ['Build/TestSuites.xml'] + sorted(glob.glob('Build/**/*.result.xml', recursive=True)):
+              try: r = E.parse(f).getroot()
+              except Exception as e: print('@@', f, 'unreadable', e); continue
+              cases = list(r.iter('testcase'))
+              bad = [c.get('name') for c in cases if c.find('failure') is not None or c.find('error') is not None]
+              skip = sum(c.find('skipped') is not None for c in cases)
+              print('@@', f, 'cases', len(cases), 'failed', len(bad), 'skipped', skip)
+              for b in bad: print('@@   FAILED', b)
+          P
+      - &logs
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs ${{ matrix.j.name }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            Build/*.txt
+            Build/*.md
+            Build/*.xml
+
+  windows:
+    needs: plan
+    if: needs.plan.outputs.windows != '[]'
+    name: ${{ matrix.j.name }}
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        j: ${{ fromJSON(needs.plan.outputs.windows) }}
+    env: *env
+    steps:
+      - run: git config --system core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          fetch-depth: 30
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r pip-requirements.txt --upgrade
+      - *eval
+      - uses: actions/setup-node@v4
+        if: matrix.j.kind == 'pkg' && steps.eval.outputs.count != '0'
+        with:
+          node-version: 24
+      - run: npm install -g cspell@10.0.0
+        if: matrix.j.kind == 'pkg' && steps.eval.outputs.count != '0'
+      - name: OpenCppCoverage
+        if: matrix.j.kind == 'pkg' && steps.eval.outputs.count != '0'
+        run: |
+          choco install opencppcoverage
+          Add-Content $env:GITHUB_PATH "C:\Program Files\OpenCppCoverage"
+      - *pkg
+      - *plat
+      - *boot
+      - *junit
+      - *logs

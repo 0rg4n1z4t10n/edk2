@@ -1,0 +1,5 @@
+{
+ "ref": "virtio-serial-queues-before-driver-ok",
+ "force": false,
+ "only": "UNIT_TEST|Linux GCC TARGET_PLATFORMS|Linux GCC OVMF_X64_DEBUG|Win VS2026 OVMF_X64_DEBUG|Linux GCC TARGET_FMP"
+}
