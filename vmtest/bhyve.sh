@@ -1,7 +1,7 @@
 #!/bin/bash
 # bhyve.sh FW-DIR RELEASE: FreeBSD under nested KVM, VserTest on its bhyve
 fw=$1; rel=$2; here=$(dirname "$0"); sudo chmod 666 /dev/kvm; grep -m1 "model name" /proc/cpuinfo; cat /sys/module/kvm_{intel,amd}/parameters/nested 2>/dev/null
-u=https://download.freebsd.org/releases/CI-IMAGES/$rel-RELEASE/amd64/Latest; curl -sfL $u/ | grep -o 'FreeBSD[^"<>]*xz' | sort -u; img=FreeBSD-$rel-RELEASE-amd64-BASIC-CI-ufs.raw.xz; curl -sfLO $u/$img || { img=FreeBSD-$rel-RELEASE-amd64-BASIC-CI.raw.xz; curl -sfLO $u/$img; } || exit 1
+curl -sfL https://download.freebsd.org/releases/CI-IMAGES/ | grep -o '[0-9.]*-RELEASE' | sort -u | tr "\n" " "; u=https://download.freebsd.org/releases/CI-IMAGES/$rel-RELEASE/amd64/Latest; curl -sfL $u/ | grep -o 'FreeBSD[^"<>]*xz' | sort -u; img=FreeBSD-$rel-RELEASE-amd64-BASIC-CI-ufs.raw.xz; curl -sfLO $u/$img || { img=FreeBSD-$rel-RELEASE-amd64-BASIC-CI.raw.xz; curl -sfLO $u/$img; } || exit 1
 xz -d $img; img=${img%.xz}; truncate -s 8G $img
 qemu-system-x86_64 -accel kvm -cpu host -smp 3 -m 6144 -display none -serial file:freebsd.log -drive file=$img,format=raw,if=virtio -nic user,model=virtio,hostfwd=tcp::2222-:22 &
 S="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o PreferredAuthentications=none -o LogLevel=ERROR -o ConnectTimeout=5"
