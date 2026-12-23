@@ -17,5 +17,5 @@ tar cf /dev/vdb *.console *.log *.serial; sync; poweroff -f
 I
 chmod +x r/init; (cd r && find . | cpio -o -H newc 2>/dev/null | gzip -1 > ../ir.gz); tar cf in.tar -C $fw plain-arm64.img stock/CLOUDHV_EFI.fd fix/CLOUDHV_EFI.fd; truncate -s 64M in.tar out.tar; truncate -s 128M in.tar
 timeout 900 qemu-system-aarch64 -M virt,virtualization=on,gic-version=3 -cpu max,pauth-impdef=on -accel tcg,thread=multi -smp 3 -m 4096 -nographic -net none -kernel $V -initrd ir.gz -append "console=ttyAMA0 quiet panic=5" -drive if=none,id=a,format=raw,file=in.tar -device virtio-blk-pci,drive=a -drive if=none,id=b,format=raw,file=out.tar -device virtio-blk-pci,drive=b < /dev/null | tr -d '\r' | tail -40
-tar xf out.tar; for f in krun-*.log; do echo "-- $f"; head -c 1500 $f; done; for f in krun-*.serial; do echo "-- $f $(wc -c < $f)"; tr -d "\r" < $f | grep -a . | tail -15 | cut -c1-200; done; $here/vsercheck.py krun-*.console || true
+tar xf out.tar; for f in krun-*.log; do echo "-- $f"; head -c 1500 $f; done; for f in krun-*.serial; do echo "-- $f $(wc -c < $f)"; tr -d "\r" < $f | grep -a . | grep -a -m1 -B25 -A22 "xception at" | cut -c1-200 || true; tail -3 $f; done; $here/vsercheck.py krun-*.console || true
 [ -n "$($here/vsercheck.py krun-fix.console | grep ^PASS)" ]

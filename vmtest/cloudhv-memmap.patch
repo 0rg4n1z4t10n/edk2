@@ -1,0 +1,79 @@
+commit c16bbf2f5f0a2762bc4cc74b4134aec61c8095a9
+Author: Qiancheng Sun <DDoSolitary@gmail.com>
+Date:   Fri Nov 20 17:10:07 2026 +0800
+
+    OvmfPkg/PlatformInitLib: Remove the mem detect special case for CloudHv
+    
+    GetHighestSystemMemoryAddressFromPvhMemmap was added when the remaining
+    code only supported fw_cfg, but now PlatformScanE820 supports everything
+    including IGVM, PVH and fw_cfg, so I think it's safe to remove the
+    special case.
+    
+    This allows booting IGVM with Cloud Hypervisor, in which case PVH struct
+    is not available and memmap should be read from IGVM params or fw_cfg.
+    
+    Signed-off-by: Qiancheng Sun <DDoSolitary@gmail.com>
+
+diff --git a/OvmfPkg/Library/PlatformInitLib/MemDetect.c b/OvmfPkg/Library/PlatformInitLib/MemDetect.c
+index 39b0e2e47..8ba71574b 100644
+--- a/OvmfPkg/Library/PlatformInitLib/MemDetect.c
++++ b/OvmfPkg/Library/PlatformInitLib/MemDetect.c
+@@ -420,43 +420,6 @@ PlatformScanE820 (
+   return EFI_SUCCESS;
+ }
+ 
+-STATIC
+-UINT64
+-GetHighestSystemMemoryAddressFromPvhMemmap (
+-  BOOLEAN  Below4gb
+-  )
+-{
+-  struct hvm_memmap_table_entry  *Memmap;
+-  UINT32                         MemmapEntriesCount;
+-  struct hvm_memmap_table_entry  *Entry;
+-  EFI_STATUS                     Status;
+-  UINT32                         Loop;
+-  UINT64                         HighestAddress;
+-  UINT64                         EntryEnd;
+-
+-  HighestAddress = 0;
+-
+-  Status = GetPvhMemmapEntries (&Memmap, &MemmapEntriesCount);
+-  ASSERT_EFI_ERROR (Status);
+-
+-  for (Loop = 0; Loop < MemmapEntriesCount; Loop++) {
+-    Entry    = Memmap + Loop;
+-    EntryEnd = Entry->addr + Entry->size;
+-
+-    if ((Entry->type == XEN_HVM_MEMMAP_TYPE_RAM) &&
+-        (EntryEnd > HighestAddress))
+-    {
+-      if (Below4gb && (EntryEnd <= BASE_4GB)) {
+-        HighestAddress = EntryEnd;
+-      } else if (!Below4gb && (EntryEnd >= BASE_4GB)) {
+-        HighestAddress = EntryEnd;
+-      }
+-    }
+-  }
+-
+-  return HighestAddress;
+-}
+-
+ VOID
+ EFIAPI
+ PlatformGetSystemMemorySizeBelow4gb (
+@@ -467,14 +430,6 @@ PlatformGetSystemMemorySizeBelow4gb (
+   UINT8       Cmos0x34;
+   UINT8       Cmos0x35;
+ 
+-  if ((PlatformInfoHob->HostBridgeDevId == CLOUDHV_DEVICE_ID) &&
+-      (CcProbe () != CcGuestTypeIntelTdx))
+-  {
+-    // Get the information from PVH memmap
+-    PlatformInfoHob->LowMemory = (UINT32)GetHighestSystemMemoryAddressFromPvhMemmap (TRUE);
+-    return;
+-  }
+-
+   Status = PlatformScanE820 (PlatformGetLowMemoryCB, PlatformInfoHob);
+   if (!EFI_ERROR (Status) && (PlatformInfoHob->LowMemory > 0)) {
+     return;

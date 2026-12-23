@@ -1,7 +1,7 @@
 #!/bin/bash
 # build.sh: test firmware and disks for the drivers of STOCK and FIX. Run in the edk2 checkout (submodules present). Output in $OUT.
 set -e; here=$(cd "$(dirname "$0")" && pwd); export WORKSPACE=$PWD GCC_AARCH64_PREFIX=aarch64-linux-gnu-
-make -s -C BaseTools -j$(nproc) > /dev/null; set +e; . ./edksetup.sh > /dev/null; set -e; ln -sfn "$here/VserTestPkg" VserTestPkg; git checkout -q -- OvmfPkg ArmVirtPkg; python3 "$here/testfw.py"
+make -s -C BaseTools -j$(nproc) > /dev/null; set +e; . ./edksetup.sh > /dev/null; set -e; ln -sfn "$here/VserTestPkg" VserTestPkg; git checkout -q -- OvmfPkg ArmVirtPkg; python3 "$here/testfw.py"; git apply -R --whitespace=nowarn "$here/cloudhv-memmap.patch"
 b(){ echo "build $*"; build -q -n $(nproc) -t GCC "$@" > build.log 2>&1 || { tail -40 build.log; exit 1; }; }
 for v in stock:$STOCK fix:$FIX; do n=${v%%:*}; git checkout -q ${v#*:} -- OvmfPkg/VirtioSerialDxe; o=$OUT/$n; mkdir -p $o
   b -b DEBUG -a X64 -p OvmfPkg/CloudHv/CloudHvX64.dsc; cp Build/CloudHvX64/DEBUG_GCC/FV/CLOUDHV.fd $o/
