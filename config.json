@@ -1,5 +1,5 @@
 {
- "ref": "88dc993adbe75345aec90b70e0c322a56adfc573",
+ "ref": "bccf78f4514f09e393aa6152c24e16cb5ccc8468",
  "force": false,
- "only": "Win VS2026 TARGET_UNIT_TEST|Linux GCC TARGET_UNIT_TEST|Linux GCC TARGET_PLATFORMS|QEMU_RISCV64_DEBUG"
+ "only": "."
 }
