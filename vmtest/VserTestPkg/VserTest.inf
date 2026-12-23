@@ -1,0 +1,27 @@
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = VserTest
+  FILE_GUID = 6b3f0d0e-0b0c-4a57-9d5b-111122223344
+  MODULE_TYPE = UEFI_APPLICATION
+  VERSION_STRING = 1.0
+  ENTRY_POINT = VserMain
+[Sources]
+  VserTest.c
+[Packages]
+  MdePkg/MdePkg.dec
+  OvmfPkg/OvmfPkg.dec
+[LibraryClasses]
+  UefiApplicationEntryPoint
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  PrintLib
+  DevicePathLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+[Protocols]
+  gEfiSerialIoProtocolGuid
+  gVirtioDeviceProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
+  gEfiLoadedImageProtocolGuid

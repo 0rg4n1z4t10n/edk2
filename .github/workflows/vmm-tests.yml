@@ -1,0 +1,98 @@
+name: VirtioSerialDxe on real VMMs
+run-name: "VMM tests: ${{ github.event.head_commit.message }}"
+on:
+  push:
+    branches: ['ci/vmm-tests']
+permissions:
+  contents: read
+env:
+  STOCK: b37246cc400dba92e9e83cdece0ea544af20094e
+  FIX: 9b15705442b697074c5fa0a314efd1be52b3944a
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      only: ${{ steps.p.outputs.only }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: echo "only=$(cat vmtest/only)" >> "$GITHUB_OUTPUT"
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: fw
+          key: fw-${{ env.STOCK }}-${{ env.FIX }}-${{ hashFiles('vmtest/build.sh', 'vmtest/testfw.py', 'vmtest/mkimg.sh', 'vmtest/VserTestPkg/**') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq uuid-dev nasm acpica-tools gcc-aarch64-linux-gnu mtools dosfstools > /dev/null
+          git init -q edk2; cd edk2; git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $STOCK $FIX; git checkout -q $FIX; git submodule update -q --init --depth 1
+          OUT=$GITHUB_WORKSPACE/fw ../vmtest/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: fw, path: fw, retention-days: 14, compression-level: 9 }
+  cloud-hypervisor:
+    needs: [plan, firmware]
+    if: contains(needs.plan.outputs.only, 'ch ')
+    strategy: { fail-fast: false, matrix: { version: [v40.0, v45.0, v50.0, v52.0] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: fw, path: fw }
+      - run: sudo apt-get install -y -qq mtools > /dev/null; vmtest/ch.sh fw ${{ matrix.version }}
+  bhyve:
+    needs: [plan, firmware]
+    if: contains(needs.plan.outputs.only, 'bhyve ')
+    strategy: { fail-fast: false, matrix: { release: ['14.3', '15.0'] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: fw, path: fw }
+      - run: sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 > /dev/null; vmtest/bhyve.sh fw ${{ matrix.release }}
+  libkrun:
+    needs: [plan, firmware]
+    if: contains(needs.plan.outputs.only, 'krun ')
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: fw, path: fw }
+      - run: sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-arm busybox-static cpio libclang-dev clang patchelf > /dev/null; vmtest/krun.sh fw v1.19.8
+  mac-app:
+    needs: [plan, firmware]
+    if: contains(needs.plan.outputs.only, 'vz ')
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: fw, path: fw }
+      - run: |
+          cd vmtest/mac; A="Virtio Serial Test.app"; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources"
+          for a in arm64 x86_64; do swiftc -O -target $a-apple-macos13.0 -o vztest-$a main.swift -framework Virtualization -framework AppKit; done
+          lipo -create vztest-arm64 vztest-x86_64 -output "$A/Contents/MacOS/vztest"; cp Info.plist "$A/Contents/"; cp ../../fw/{fix,stock}-{x86_64,arm64}.img "$A/Contents/Resources/"
+          codesign -f -s - --entitlements vz.entitlements "$A"; codesign -dv "$A"
+          mkdir dmg; mv "$A" dmg/; ln -s /Applications dmg/Applications; hdiutil create -quiet -volname "Virtio Serial Test" -srcfolder dmg -format UDZO VirtioSerialTest.dmg; ls -la *.dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: VirtioSerialTest, path: vmtest/mac/VirtioSerialTest.dmg, retention-days: 30 }
+  virtualization-framework:
+    needs: mac-app
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel, macos-15, macos-26, xcode-27] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: VirtioSerialTest }
+      - run: |
+          hdiutil attach -quiet -mountpoint /tmp/vst VirtioSerialTest.dmg; sysctl kern.hv_support hw.optional.arm.FEAT_NV2 2>/dev/null || true
+          "/tmp/vst/Virtio Serial Test.app/Contents/MacOS/vztest" "/tmp/vst/Virtio Serial Test.app/Contents/Resources" | tee result.txt
+          for i in out/*.img; do d=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$i" | awk 'NR==1{print $1}'); mkdir -p m; mount -t msdos "$d" m && { echo "-- $i"; tr -d '\r' < m/VSER.TXT; umount m; }; hdiutil detach -quiet "$d"; done
+          grep -q "^PASS patched driver, serial port" result.txt
