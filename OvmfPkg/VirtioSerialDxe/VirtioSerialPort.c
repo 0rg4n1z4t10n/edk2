@@ -495,10 +495,11 @@ VirtioSerialPortSetDeviceOpen (
   IN     UINT16             Value
   )
 {
-  VIRTIO_SERIAL_PORT  *Port = Dev->Ports + PortId;
+  VIRTIO_SERIAL_PORT  *Port   = Dev->Ports + PortId;
+  BOOLEAN             WasOpen = Port->DeviceOpen;
 
   Port->DeviceOpen = (BOOLEAN)Value;
-  if (Port->DeviceOpen) {
+  if (Port->DeviceOpen && !WasOpen) {
     VirtioSerialTxControl (Dev, PortId, VIRTIO_SERIAL_PORT_OPEN, 1);
   }
 }
@@ -521,5 +522,6 @@ VirtioSerialPortRemove (
     Port->SerialIo = NULL;
   }
 
-  Port->Ready = FALSE;
+  Port->DeviceOpen = FALSE;
+  Port->Ready      = FALSE;
 }

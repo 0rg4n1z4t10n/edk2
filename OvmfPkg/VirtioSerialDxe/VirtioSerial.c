@@ -162,10 +162,11 @@ VirtioSerialRxControl (
 
         break;
       case VIRTIO_SERIAL_CONSOLE_PORT:
-        if (Control.Id < MAX_PORTS) {
+        if ((Control.Id < MAX_PORTS) && Dev->Ports[Control.Id].Ready) {
           VirtioSerialPortSetConsole (Dev, Control.Id);
           Dev->NumConsoles++;
-          VirtioSerialPortSetDeviceOpen (Dev, Control.Id, 1);
+          Dev->Ports[Control.Id].DeviceOpen = TRUE;
+          VirtioSerialTxControl (Dev, Control.Id, VIRTIO_SERIAL_PORT_OPEN, 1);
         }
 
         break;
@@ -178,7 +179,7 @@ VirtioSerialRxControl (
 
         break;
       case VIRTIO_SERIAL_PORT_OPEN:
-        if (Control.Id < MAX_PORTS) {
+        if ((Control.Id < MAX_PORTS) && Dev->Ports[Control.Id].Ready) {
           VirtioSerialPortSetDeviceOpen (Dev, Control.Id, Control.Value);
         }
 
