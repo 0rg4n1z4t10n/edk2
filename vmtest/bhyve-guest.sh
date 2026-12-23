@@ -1,4 +1,4 @@
-cd /root/t; uname -a; kldload vmm; dmesg | tail -5; sysctl hw.vmm 2>/dev/null | head -20; cc -O2 -o ptyrun ptyrun.c || exit 1
-for n in stock fix; do for k in "" -named; do cp plain-x86_64.img d.img; rm -f v.sock
-  ./ptyrun 100 $n$k.console @/root/t/v.sock bhyve -c 1 -m 512M -A -H -P -s 0,hostbridge -s 3,virtio-blk,d.img -s 4,virtio-console,org.test.port0=/root/t/v.sock -s 31,lpc -l com1,stdio -l bootrom,$n/BHYVE$k.fd t1 2> $n$k.log
-  echo "== $n$k: $(tail -1 $n$k.log), $(wc -c < $n$k.console) bytes"; bhyvectl --destroy --vm=t1 2>/dev/null; done; done
+cd /root/t; uname -a; kldload vmm; kldload dtraceall; cc -O2 -o ptyrun ptyrun.c || exit 1; sysctl hw.vmm.npt hw.vmm.svm vm.pmap | head -30
+t(){ cp plain-x86_64.img d.img; echo "=== $*"; timeout 15 ./ptyrun 10 x.console bhyve -c 1 -m 512M "$@" -s 0,hostbridge -s 3,virtio-blk,d.img -s 31,lpc -l com1,stdio -l bootrom,fix/BHYVE.fd t1 2>&1 | tail -3; wc -c x.console; bhyvectl --get-all --vm=t1 2>/dev/null | grep -i "^rip\|exit_reason\|cs_\|^cr[034]\|exitinfo\|^rflags\|^cs"; bhyvectl --destroy --vm=t1; }
+dtrace -o dt.txt -n 'fbt::vm_fault:entry/execname=="bhyve"/{self->g=arg1;self->t=arg2;self->f=arg3} fbt::vm_fault:return/self->f/{printf("va %x type %x flags %x -> %d",self->g,self->t,self->f,arg1);self->f=0} fbt::vm_run:return/execname=="bhyve"/{printf("vm_run %d",arg1)}' & sleep 8
+t -A -H -P; sleep 2; pkill dtrace; sleep 2; tail -25 dt.txt; t -S -A -H -P; t; dmesg | tail -5
