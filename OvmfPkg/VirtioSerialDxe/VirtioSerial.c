@@ -167,6 +167,7 @@ VirtioSerialRxControl (
           VirtioSerialPortSetConsole (Dev, Control.Id);
           Dev->NumConsoles++;
           VirtioSerialPortSetDeviceOpen (Dev, Control.Id, 1);
+          VirtioSerialTxControl (Dev, Control.Id, VIRTIO_SERIAL_PORT_OPEN, 1);
         }
 
         break;
