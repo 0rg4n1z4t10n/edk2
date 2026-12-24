@@ -58,7 +58,7 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 3
       matrix:
         j: ${{ fromJSON(needs.plan.outputs.linux) }}
     defaults:
@@ -178,7 +178,7 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 1
       matrix:
         j: ${{ fromJSON(needs.plan.outputs.windows) }}
     env: *env
