@@ -6,8 +6,8 @@ on:
 permissions:
   contents: read
 env:
-  STOCK: e028f5e85331fa1cf9356dd892a00e8fe7d6e3be
-  FIX: 6a839524d206aa8a60e33c196da8f71a1ea19b07
+  STOCK: ef10bb3dad768cab51927c65396e814f39f8f9bf
+  FIX: b6142dee76e782ecb901edf0973954fa0ede789a
 jobs:
   plan:
     runs-on: ubuntu-24.04
