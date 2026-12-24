@@ -1,0 +1,48 @@
+## @file
+# Host-based tests for VirtioSerialDxe.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = VirtioSerialDxeGoogleTest
+  FILE_GUID      = 74ADCF2F-8213-48AD-92FF-6B6DBDBD709A
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+#
+# The following information is for reference only and not required by the build tools.
+#
+#  VALID_ARCHITECTURES = IA32 X64 AARCH64
+#
+
+[Sources]
+  VirtioSerialDxeGoogleTest.cpp
+  ../VirtioSerial.c
+  ../VirtioSerial.h
+  ../VirtioSerialPort.c
+  ../VirtioSerialRing.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  OvmfPkg/OvmfPkg.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  DevicePathLib
+  GoogleTestLib
+  MemoryAllocationLib
+  PrintLib
+  UefiBootServicesTableLib
+  UefiLib
+  VirtioLib
+
+[Protocols]
+  gEfiDevicePathProtocolGuid
+  gEfiDriverBindingProtocolGuid
+  gEfiSerialIoProtocolGuid
+  gVirtioDeviceProtocolGuid

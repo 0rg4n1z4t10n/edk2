@@ -2,7 +2,7 @@
 # Core CI configuration for OvmfPkg
 #
 # OvmfPkg is part of Platform Ci for builds so this is only
-# used for code analysis.
+# used for code analysis and host-based unit tests.
 #
 # Copyright (c) Microsoft Corporation
 # Copyright (c) 2020, Intel Corporation. All rights reserved.<BR>
@@ -33,7 +33,7 @@
 
     ## options defined .pytool/Plugin/HostUnitTestCompilerPlugin
     "HostUnitTestCompilerPlugin": {
-        "DscPath": "" # Don't support this test
+        "DscPath": "Test/OvmfPkgHostTest.dsc"
     },
 
     ## options defined .pytool/Plugin/CharEncodingCheck
@@ -75,7 +75,7 @@
     ## options defined .pytool/Plugin/HostUnitTestDscCompleteCheck
     "HostUnitTestDscCompleteCheck": {
         "IgnoreInf": [""],
-        "DscPath": "" # Don't support this test
+        "DscPath": "Test/OvmfPkgHostTest.dsc"
     },
 
     ## options defined .pytool/Plugin/GuidCheck
