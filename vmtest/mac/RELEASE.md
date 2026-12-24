@@ -2,7 +2,7 @@ A Mac app that boots a small test under Apple's Virtualization framework and sho
 
 - the main fix alone (branch `virtio-serial-queues-before-driver-ok`, a65e0e564)
 - all four changes together (branch `virtio-serial-all-changes`, 282ead28c)
-- the current driver of edk2 (b37246cc4)
+- the unfixed driver that edk2 has today (b37246cc4)
 
 It runs on macOS 13 and later, on Apple silicon and Intel. It needs no installation and no network, and takes about two minutes. It writes only to a temporary folder, and deletes that after each test.
 
@@ -10,4 +10,4 @@ It runs on macOS 13 and later, on Apple silicon and Intel. It needs no installat
 2. Open the app. It isn't notarized, so macOS stops it the first time. Go to System Settings > Privacy & Security, choose Open Anyway, and open it again.
 3. When it says Done, press Copy report.
 
-The main fix and the four changes should pass, four times in all. The current driver is expected to fail twice.
+The report should show PASS four times, for the main fix and the four changes, and EXPECTED FAIL twice, for the unfixed driver. Its last line sums it up.

@@ -16,8 +16,8 @@ let cases = [
     Case(name: "main fix alone, console device with 2 ports", image: "main", ports: 2),
     Case(name: "all four changes, serial port", image: "all", ports: 0),
     Case(name: "all four changes, console device with 2 ports", image: "all", ports: 2),
-    Case(name: "current edk2 driver, serial port", image: "stock", ports: 0),
-    Case(name: "current edk2 driver, console device with 2 ports", image: "stock", ports: 2),
+    Case(name: "unfixed edk2 driver, serial port", image: "stock", ports: 0),
+    Case(name: "unfixed edk2 driver, console device with 2 ports", image: "stock", ports: 2),
 ]
 
 func sysctl(_ name: String) -> String {
@@ -120,13 +120,18 @@ final class Run: NSObject, VZVirtualMachineDelegate {
         }
         if ports.isEmpty { pass = false }
         if let k = keep { try? FileManager.default.copyItem(at: dir.appendingPathComponent("disk.img"), to: k.appendingPathComponent("\(c.name.replacingOccurrences(of: " ", with: "-")).img")) }
-        let report = "\(pass ? "PASS" : "FAIL") \(c.name) (\(how))\n" + lines.joined(separator: "\n")
+        let stock = c.image == "stock"
+        let ran = how == "guest powered off" || how == "time limit reached"
+        if stock ? ran && !pass : pass { asExpected += 1 }
+        let verdict = pass ? (stock ? "UNEXPECTED PASS" : "PASS") : (stock && ran ? "EXPECTED FAIL" : "FAIL")
+        let report = "\(verdict) \(c.name) (\(how))\n" + lines.joined(separator: "\n")
         let finish = { try? FileManager.default.removeItem(at: self.dir); self.vm = nil; self.done(report) }
         if let m = vm, m.state == .running { m.stop { _ in finish() } } else { finish() }
     }
 }
 
-var current: Run?
+var current: Run?, asExpected = 0
+func summary() -> String { "Result: \(asExpected) of 6 as expected" + (asExpected == 6 ? ". The fix works: only the unfixed driver fails, and it should." : ".") }
 func runAll(_ list: [Case], images: URL, keep: URL?, say: @escaping (String) -> Void, finished: @escaping () -> Void) {
     guard let c = list.first else { finished(); return }
     current = Run(c, images: images, keep: keep) { r in say(r); DispatchQueue.main.async { runAll(Array(list.dropFirst()), images: images, keep: keep, say: say, finished: finished) } }
@@ -138,7 +143,7 @@ if CommandLine.arguments.count > 1 && !CommandLine.arguments[1].hasPrefix("-") {
     setvbuf(stdout, nil, _IOLBF, 0); print(host)
     let dir = URL(fileURLWithPath: CommandLine.arguments[1]), pick = Array(CommandLine.arguments.dropFirst(2)), out = URL(fileURLWithPath: "out")
     try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-    runAll(cases.filter { c in pick.isEmpty || pick.contains { c.name.hasPrefix($0) } }, images: dir, keep: out, say: { print($0) }, finished: { exit(0) })
+    runAll(cases.filter { c in pick.isEmpty || pick.contains { c.name.hasPrefix($0) } }, images: dir, keep: out, say: { print($0) }, finished: { print(summary()); exit(0) })
     dispatchMain()
 }
 
@@ -152,8 +157,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         copy.target = self; copy.action = #selector(copyReport); copy.isEnabled = false
         let stack = NSStackView(views: [scroll, copy]); stack.orientation = .vertical; stack.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 10, right: 0)
         window.contentView = stack; window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
-        say(host); say("Running 6 tests, about two minutes in total. The current edk2 driver is expected to fail.\n")
-        runAll(cases, images: Bundle.main.resourceURL!, keep: nil, say: say) { self.say("\nDone. Press Copy report and paste it into the chat."); self.copy.isEnabled = true }
+        say(host); say("Running 6 tests, about two minutes in total. The unfixed driver of edk2 comes last and should fail.\n")
+        runAll(cases, images: Bundle.main.resourceURL!, keep: nil, say: say) { self.say("\n" + summary() + "\nDone. Press Copy report and paste it into the chat."); self.copy.isEnabled = true }
     }
     func say(_ s: String) { view.textStorage?.append(NSAttributedString(string: s + "\n", attributes: [.font: view.font!, .foregroundColor: NSColor.textColor])); view.scrollToEndOfDocument(nil) }
     @objc func copyReport() { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(view.string, forType: .string); copy.title = "Copied" }

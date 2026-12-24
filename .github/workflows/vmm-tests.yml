@@ -19,7 +19,7 @@ jobs:
         run: echo "only=$(cat vmtest/only)" >> "$GITHUB_OUTPUT"
   firmware:
     needs: plan
-    if: "!startsWith(needs.plan.outputs.only, 'app2 ')"
+    if: "!contains(needs.plan.outputs.only, '2 ')"
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -83,13 +83,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: app-disks, path: disks, retention-days: 14, compression-level: 9 }
   mac-app2:
-    needs: app-disks
+    needs: plan
+    if: contains(needs.plan.outputs.only, 'mac2 ')
+    permissions: { contents: read, actions: read }
     runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: app-disks, path: disks }
+        with: { name: app-disks, path: disks, run-id: 51504414899, github-token: '${{ github.token }}' }
       - run: |
           cd vmtest/mac; A="Virtio Serial Test.app"; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources"
           for a in arm64 x86_64; do swiftc -O -target $a-apple-macos13.0 -o vztest-$a main.swift -framework Virtualization -framework AppKit; done
@@ -97,11 +99,12 @@ jobs:
           codesign -f -s - --entitlements vz.entitlements "$A"; codesign -dv "$A"
           mkdir dmg; mv "$A" dmg/; ln -s /Applications dmg/Applications; hdiutil create -quiet -volname "Virtio Serial Test" -srcfolder dmg -format UDZO VirtioSerialTest.dmg; ls -la *.dmg
           hdiutil attach -quiet -mountpoint /tmp/vst VirtioSerialTest.dmg; V="/tmp/vst/$A/Contents"; time "$V/MacOS/vztest" "$V/Resources" | tee result.txt
-          [ "$(grep -c '^PASS main fix alone' result.txt)$(grep -c '^PASS all four changes' result.txt)$(grep -c '^FAIL current edk2 driver' result.txt)" = 222 ]
+          [ "$(grep -c '^PASS main fix alone' result.txt)$(grep -c '^PASS all four changes' result.txt)$(grep -c '^EXPECTED FAIL unfixed edk2 driver' result.txt)$(grep -c '^Result: 6 of 6' result.txt)" = 2221 ]
       - uses: actions/upload-artifact@v4
         with: { name: VirtioSerialTest-0.0.2, path: vmtest/mac/VirtioSerialTest.dmg, retention-days: 30 }
   release2:
-    needs: mac-app2
+    needs: [plan, mac-app2]
+    if: contains(needs.plan.outputs.only, 'release2 ')
     runs-on: ubuntu-24.04
     permissions: { contents: write, actions: read }
     steps:
