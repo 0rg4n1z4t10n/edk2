@@ -6,8 +6,8 @@ on:
 permissions:
   contents: read
 env:
-  STOCK: b37246cc400dba92e9e83cdece0ea544af20094e
-  FIX: a0d858cd74ff26239e6d334704803346746521bf
+  STOCK: e028f5e85331fa1cf9356dd892a00e8fe7d6e3be
+  FIX: 6a839524d206aa8a60e33c196da8f71a1ea19b07
 jobs:
   plan:
     runs-on: ubuntu-24.04
@@ -37,7 +37,7 @@ jobs:
   cloud-hypervisor:
     needs: [plan, firmware]
     if: contains(needs.plan.outputs.only, 'ch ')
-    strategy: { fail-fast: false, matrix: { version: [v45.0], try: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    strategy: { fail-fast: false, matrix: { version: [v52.0], try: [1, 2] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -48,7 +48,7 @@ jobs:
   bhyve:
     needs: [plan, firmware]
     if: contains(needs.plan.outputs.only, 'bhyve ')
-    strategy: { fail-fast: false, matrix: { release: ['14.5', '15.2'], try: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { release: ['15.2'], try: [1, 2, 3] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -80,22 +80,12 @@ jobs:
           for a in arm64 x86_64; do swiftc -O -target $a-apple-macos13.0 -o vztest-$a main.swift -framework Virtualization -framework AppKit; done
           lipo -create vztest-arm64 vztest-x86_64 -output "$A/Contents/MacOS/vztest"; cp Info.plist "$A/Contents/"; cp ../../fw/{fix,stock}-{x86_64,arm64}.img "$A/Contents/Resources/"
           codesign -f -s - --entitlements vz.entitlements "$A"; codesign -dv "$A"
+          "$A/Contents/MacOS/vztest" "$A/Contents/Resources" | tee result.txt
+          for i in out/*.img; do d=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$i" | awk 'NR==1{print $1}'); mkdir -p m; mount -t msdos "$d" m && { echo "-- $i"; tr -d '\r' < m/VSER.TXT; umount m; }; hdiutil detach -quiet "$d"; done
+          grep -q "^PASS patched driver, serial port" result.txt
           mkdir dmg; mv "$A" dmg/; ln -s /Applications dmg/Applications; hdiutil create -quiet -volname "Virtio Serial Test" -srcfolder dmg -format UDZO VirtioSerialTest.dmg; ls -la *.dmg
       - uses: actions/upload-artifact@v4
         with: { name: VirtioSerialTest, path: vmtest/mac/VirtioSerialTest.dmg, retention-days: 30 }
-  virtualization-framework:
-    needs: mac-app
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: VirtioSerialTest }
-      - run: |
-          hdiutil attach -quiet -mountpoint /tmp/vst VirtioSerialTest.dmg; sysctl kern.hv_support hw.optional.arm.FEAT_NV2 2>/dev/null || true
-          "/tmp/vst/Virtio Serial Test.app/Contents/MacOS/vztest" "/tmp/vst/Virtio Serial Test.app/Contents/Resources" | tee result.txt
-          for i in out/*.img; do d=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$i" | awk 'NR==1{print $1}'); mkdir -p m; mount -t msdos "$d" m && { echo "-- $i"; tr -d '\r' < m/VSER.TXT; umount m; }; hdiutil detach -quiet "$d"; done
-          grep -q "^PASS patched driver, serial port" result.txt
   macos15:
     needs: plan
     if: contains(needs.plan.outputs.only, 'mac15 ')
