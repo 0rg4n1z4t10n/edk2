@@ -73,7 +73,7 @@ jobs:
     if: contains(needs.plan.outputs.only, 'app2 ')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env: { STOCK: b37246cc400dba92e9e83cdece0ea544af20094e, MAIN: a076a7327a694e0d1d742e71c4fcd8893ad53914, ALL: a8b08993684a8bfd59f1ba4e0e2cd72a248e4ed9 }
+    env: { STOCK: b37246cc400dba92e9e83cdece0ea544af20094e, MAIN: a65e0e56449730b945b148cd23161ea20d809532, ALL: 282ead28c3a7adeea746e253442b334e71932052 }
     steps:
       - uses: actions/checkout@v4
       - run: |

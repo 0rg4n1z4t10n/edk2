@@ -1,7 +1,7 @@
 A Mac app that boots a small test under Apple's Virtualization framework and shows what reaches the host. It tests three versions of edk2's VirtioSerialDxe driver, one after the other:
 
-- the main fix alone (branch `virtio-serial-queues-before-driver-ok`, a076a7327)
-- all four changes together (branch `virtio-serial-all-changes`, a8b089936)
+- the main fix alone (branch `virtio-serial-queues-before-driver-ok`, a65e0e564)
+- all four changes together (branch `virtio-serial-all-changes`, 282ead28c)
 - the current driver of edk2 (b37246cc4)
 
 It runs on macOS 13 and later, on Apple silicon and Intel. It needs no installation and no network, and takes about two minutes. It writes only to a temporary folder, and deletes that after each test.
