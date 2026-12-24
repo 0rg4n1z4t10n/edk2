@@ -18,6 +18,8 @@ jobs:
       - id: p
         run: echo "only=$(cat vmtest/only)" >> "$GITHUB_OUTPUT"
   firmware:
+    needs: plan
+    if: "!startsWith(needs.plan.outputs.only, 'app2 ')"
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -66,6 +68,50 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: fw, path: fw }
       - run: sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-arm busybox-static cpio libclang-dev clang patchelf > /dev/null; vmtest/krun.sh fw v1.19.8
+  app-disks:
+    needs: plan
+    if: contains(needs.plan.outputs.only, 'app2 ')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env: { STOCK: b37246cc400dba92e9e83cdece0ea544af20094e, MAIN: a076a7327a694e0d1d742e71c4fcd8893ad53914, ALL: a8b08993684a8bfd59f1ba4e0e2cd72a248e4ed9 }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq uuid-dev nasm acpica-tools gcc-aarch64-linux-gnu mtools dosfstools > /dev/null
+          git init -q edk2; cd edk2; git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $STOCK $MAIN $ALL; git checkout -q $STOCK; git submodule update -q --init --depth 1
+          OUT=$GITHUB_WORKSPACE/disks ../vmtest/build-app.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: app-disks, path: disks, retention-days: 14, compression-level: 9 }
+  mac-app2:
+    needs: app-disks
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app-disks, path: disks }
+      - run: |
+          cd vmtest/mac; A="Virtio Serial Test.app"; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources"
+          for a in arm64 x86_64; do swiftc -O -target $a-apple-macos13.0 -o vztest-$a main.swift -framework Virtualization -framework AppKit; done
+          lipo -create vztest-arm64 vztest-x86_64 -output "$A/Contents/MacOS/vztest"; cp Info.plist "$A/Contents/"; cp ../../disks/{main,all,stock}-{x86_64,arm64}.img "$A/Contents/Resources/"
+          codesign -f -s - --entitlements vz.entitlements "$A"; codesign -dv "$A"
+          mkdir dmg; mv "$A" dmg/; ln -s /Applications dmg/Applications; hdiutil create -quiet -volname "Virtio Serial Test" -srcfolder dmg -format UDZO VirtioSerialTest.dmg; ls -la *.dmg
+          hdiutil attach -quiet -mountpoint /tmp/vst VirtioSerialTest.dmg; V="/tmp/vst/$A/Contents"; time "$V/MacOS/vztest" "$V/Resources" | tee result.txt
+          [ "$(grep -c '^PASS main fix alone' result.txt)$(grep -c '^PASS all four changes' result.txt)$(grep -c '^FAIL current edk2 driver' result.txt)" = 222 ]
+      - uses: actions/upload-artifact@v4
+        with: { name: VirtioSerialTest-0.0.2, path: vmtest/mac/VirtioSerialTest.dmg, retention-days: 30 }
+  release2:
+    needs: mac-app2
+    runs-on: ubuntu-24.04
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: VirtioSerialTest-0.0.2 }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          sha256sum VirtioSerialTest.dmg
+          gh release create virtio-serial-test-v0.0.2 VirtioSerialTest.dmg -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title "Virtio Serial Test 0.0.2" --notes-file vmtest/mac/RELEASE.md
   mac-app:
     needs: [plan, firmware]
     if: contains(needs.plan.outputs.only, 'vz ')

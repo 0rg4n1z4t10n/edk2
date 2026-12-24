@@ -12,10 +12,12 @@ let arch = "arm64"
 let arch = "x86_64"
 #endif
 let cases = [
-    Case(name: "patched driver, serial port", image: "fix", ports: 0),
-    Case(name: "patched driver, console device with 2 ports", image: "fix", ports: 2),
-    Case(name: "stock driver, serial port", image: "stock", ports: 0),
-    Case(name: "stock driver, console device with 2 ports", image: "stock", ports: 2),
+    Case(name: "main fix alone, serial port", image: "main", ports: 0),
+    Case(name: "main fix alone, console device with 2 ports", image: "main", ports: 2),
+    Case(name: "all four changes, serial port", image: "all", ports: 0),
+    Case(name: "all four changes, console device with 2 ports", image: "all", ports: 2),
+    Case(name: "current edk2 driver, serial port", image: "stock", ports: 0),
+    Case(name: "current edk2 driver, console device with 2 ports", image: "stock", ports: 2),
 ]
 
 func sysctl(_ name: String) -> String {
@@ -150,7 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         copy.target = self; copy.action = #selector(copyReport); copy.isEnabled = false
         let stack = NSStackView(views: [scroll, copy]); stack.orientation = .vertical; stack.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 10, right: 0)
         window.contentView = stack; window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
-        say(host); say("Running 4 tests, about a minute in total. The stock driver is expected to fail.\n")
+        say(host); say("Running 6 tests, about two minutes in total. The current edk2 driver is expected to fail.\n")
         runAll(cases, images: Bundle.main.resourceURL!, keep: nil, say: say) { self.say("\nDone. Press Copy report and paste it into the chat."); self.copy.isEnabled = true }
     }
     func say(_ s: String) { view.textStorage?.append(NSAttributedString(string: s + "\n", attributes: [.font: view.font!, .foregroundColor: NSColor.textColor])); view.scrollToEndOfDocument(nil) }
