@@ -290,6 +290,7 @@ VirtioSerialIoInit (
 {
   VIRTIO_SERIAL_PORT         *Port = Dev->Ports + PortId;
   VIRTIO_SERIAL_IO_PROTOCOL  *SerialIo;
+  EFI_DEVICE_PATH_PROTOCOL   *AcpiDevicePath;
   EFI_STATUS                 Status;
 
   SerialIo       = (VIRTIO_SERIAL_IO_PROTOCOL *)AllocateZeroPool (sizeof *SerialIo);
@@ -306,16 +307,25 @@ VirtioSerialIoInit (
   SerialIo->Dev                    = Dev;
   SerialIo->PortId                 = PortId;
 
-  SerialIo->DevicePath   = DuplicateDevicePath (Dev->DevicePath);
   mAcpiSerialDevNode.UID = PortId;
-  SerialIo->DevicePath   = AppendDevicePathNode (
-                             SerialIo->DevicePath,
+  AcpiDevicePath         = AppendDevicePathNode (
+                             Dev->DevicePath,
                              (EFI_DEVICE_PATH_PROTOCOL *)&mAcpiSerialDevNode
                              );
+  if (AcpiDevicePath == NULL) {
+    Status = EFI_OUT_OF_RESOURCES;
+    goto FreeSerialIo;
+  }
+
   SerialIo->DevicePath = AppendDevicePathNode (
-                           SerialIo->DevicePath,
+                           AcpiDevicePath,
                            (EFI_DEVICE_PATH_PROTOCOL *)&mUartDevNode
                            );
+  FreePool (AcpiDevicePath);
+  if (SerialIo->DevicePath == NULL) {
+    Status = EFI_OUT_OF_RESOURCES;
+    goto FreeSerialIo;
+  }
 
   LogDevicePath (DEBUG_INFO, __func__, L"UART", SerialIo->DevicePath);
 
@@ -329,7 +339,7 @@ VirtioSerialIoInit (
                   );
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_INFO, "%a:%d: ERROR: %r\n", __func__, __LINE__, Status));
-    goto FreeSerialIo;
+    goto FreeDevicePath;
   }
 
   Status = gBS->OpenProtocol (
@@ -357,6 +367,9 @@ UninstallProtocol:
          NULL
          );
 
+FreeDevicePath:
+  FreePool (SerialIo->DevicePath);
+
 FreeSerialIo:
   FreePool (Port->SerialIo);
   Port->SerialIo = NULL;
@@ -372,6 +385,7 @@ VirtioSerialIoUninit (
 {
   VIRTIO_SERIAL_DEV   *Dev  = SerialIo->Dev;
   VIRTIO_SERIAL_PORT  *Port = Dev->Ports + SerialIo->PortId;
+  EFI_STATUS          Status;
 
   DEBUG ((DEBUG_INFO, "%a:%d: %s\n", __func__, __LINE__, Port->Name));
 
@@ -382,14 +396,17 @@ VirtioSerialIoUninit (
          SerialIo->DeviceHandle
          );
 
-  gBS->UninstallMultipleProtocolInterfaces (
-         SerialIo->DeviceHandle,
-         &gEfiDevicePathProtocolGuid,
-         SerialIo->DevicePath,
-         &gEfiSerialIoProtocolGuid,
-         &SerialIo->SerialIo,
-         NULL
-         );
+  Status = gBS->UninstallMultipleProtocolInterfaces (
+                  SerialIo->DeviceHandle,
+                  &gEfiDevicePathProtocolGuid,
+                  SerialIo->DevicePath,
+                  &gEfiSerialIoProtocolGuid,
+                  &SerialIo->SerialIo,
+                  NULL
+                  );
+  if (!EFI_ERROR (Status)) {
+    FreePool (SerialIo->DevicePath);
+  }
 
   FreePool (SerialIo);
   Port->SerialIo = NULL;
