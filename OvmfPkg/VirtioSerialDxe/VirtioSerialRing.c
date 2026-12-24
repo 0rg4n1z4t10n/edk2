@@ -217,8 +217,6 @@ VirtioSerialRingFillRx (
   for (BufferNr = 0; BufferNr < Ring->BufferCount; BufferNr++) {
     VirtioSerialRingSendBuffer (Dev, Index, NULL, Ring->BufferSize, FALSE);
   }
-
-  Dev->VirtIo->SetQueueNotify (Dev->VirtIo, Index);
 }
 
 VOID

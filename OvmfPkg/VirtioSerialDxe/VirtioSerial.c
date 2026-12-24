@@ -227,6 +227,8 @@ VirtioSerialInit (
   EFI_STATUS  Status;
   UINT64      Features;
   UINTN       Retries;
+  UINT32      NumRings;
+  UINT16      Index;
 
   //
   // Execute virtio-0.9.5, 2.2.1 Device Initialization Sequence.
@@ -307,14 +309,21 @@ VirtioSerialInit (
       ));
   }
 
-  Status = VirtioSerialInitRing (Dev, VIRTIO_SERIAL_Q_RX_CTRL, CTRL_RX_BUFSIZE);
-  if (EFI_ERROR (Status)) {
-    goto Failed;
-  }
+  NumRings = (MIN (MAX (Dev->Config.MaxPorts, 1), MAX_PORTS) + 1) * 2;
+  for (Index = 0; Index < NumRings; Index++) {
+    Status = VirtioSerialInitRing (
+               Dev,
+               Index,
+               (UINT32)((Index == VIRTIO_SERIAL_Q_RX_CTRL) ? CTRL_RX_BUFSIZE :
+                        (Index == VIRTIO_SERIAL_Q_TX_CTRL) ? CTRL_TX_BUFSIZE : PORT_RX_BUFSIZE)
+               );
+    if (EFI_ERROR (Status)) {
+      goto Failed;
+    }
 
-  Status = VirtioSerialInitRing (Dev, VIRTIO_SERIAL_Q_TX_CTRL, CTRL_TX_BUFSIZE);
-  if (EFI_ERROR (Status)) {
-    goto Failed;
+    if (Index % 2 == 0) {
+      VirtioSerialRingFillRx (Dev, Index);
+    }
   }
 
   //
@@ -337,7 +346,7 @@ VirtioSerialInit (
     goto Failed;
   }
 
-  VirtioSerialRingFillRx (Dev, VIRTIO_SERIAL_Q_RX_CTRL);
+  Dev->VirtIo->SetQueueNotify (Dev->VirtIo, VIRTIO_SERIAL_Q_RX_CTRL);
   VirtioSerialTxControl (Dev, 0, VIRTIO_SERIAL_DEVICE_READY, 1);
   for (Retries = 0; Retries < 100; Retries++) {
     gBS->Stall (1000);

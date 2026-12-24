@@ -402,31 +402,21 @@ VirtioSerialPortAdd (
   )
 {
   VIRTIO_SERIAL_PORT  *Port = Dev->Ports + PortId;
-  EFI_STATUS          Status;
 
   if (Port->Ready) {
     return EFI_SUCCESS;
   }
 
-  Status = VirtioSerialInitRing (Dev, PortRx (PortId), PORT_RX_BUFSIZE);
-  if (EFI_ERROR (Status)) {
-    goto Failed;
+  if (!Dev->Rings[PortRx (PortId)].Ready) {
+    return EFI_UNSUPPORTED;
   }
 
-  Status = VirtioSerialInitRing (Dev, PortTx (PortId), PORT_TX_BUFSIZE);
-  if (EFI_ERROR (Status)) {
-    goto Failed;
-  }
+  Dev->VirtIo->SetQueueNotify (Dev->VirtIo, PortRx (PortId));
 
   UnicodeSPrint (Port->Name, sizeof (Port->Name), L"Port #%d", PortId);
-  VirtioSerialRingFillRx (Dev, PortRx (PortId));
   Port->Ready = TRUE;
 
   return EFI_SUCCESS;
-
-Failed:
-  VirtioSerialUninitRing (Dev, PortRx (PortId));
-  return Status;
 }
 
 VOID
@@ -491,7 +481,13 @@ VirtioSerialPortRemove (
     Port->SerialIo = NULL;
   }
 
-  VirtioSerialUninitRing (Dev, PortRx (PortId));
-  VirtioSerialUninitRing (Dev, PortTx (PortId));
+  //
+  // Discard unread input. The virtqueues outlive the port, so a port that is
+  // plugged in again would otherwise read any input left over from before it
+  // was unplugged.
+  //
+  while (VirtioSerialRingGetBuffer (Dev, PortRx (PortId), NULL, NULL)) {
+    /* nothing */ }
+
   Port->Ready = FALSE;
 }
