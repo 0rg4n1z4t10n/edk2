@@ -49,10 +49,12 @@ struct VIRTIO_CONSOLE {
   UINT64                           Features;
   UINT32                           MaxPorts;
   std::vector<UINT32>              Ports;
+  std::vector<UINT32>              NotConsoles;
   std::vector<QUEUE>               Queues;
   UINT8                            Status;
   UINT16                           QueueSel;
   std::map<UINT32, std::string>    Output;
+  std::map<UINT32, UINTN>          TimesOpened;
   std::string                      EarlyInput;
   UINTN                            Allocations;
   UINTN                            Mappings;
@@ -186,10 +188,17 @@ HandleControl (
       break;
     case VIRTIO_SERIAL_PORT_READY:
       if (Control.Value == 1) {
-        SendControl (Control.Id, VIRTIO_SERIAL_CONSOLE_PORT);
+        if (std::count (mDevice.NotConsoles.begin (), mDevice.NotConsoles.end (), Control.Id) == 0) {
+          SendControl (Control.Id, VIRTIO_SERIAL_CONSOLE_PORT);
+        }
+
         SendControl (Control.Id, VIRTIO_SERIAL_PORT_OPEN);
       }
 
+      break;
+    case VIRTIO_SERIAL_PORT_OPEN:
+      EXPECT_EQ (Control.Value, 1);
+      mDevice.TimesOpened[Control.Id]++;
       break;
   }
 }
@@ -841,6 +850,20 @@ TEST_F (VirtioSerialDxeTest, UnplugAndReplug) {
   ASSERT_NE (SerialIo (1), nullptr);
   EXPECT_EQ (Read (1), "");
   ExpectPortWorks (1);
+  Stop ();
+}
+
+TEST_F (VirtioSerialDxeTest, OpensOnlyConsolesAndOnlyOnce) {
+  mDevice.NotConsoles = { 1 };
+  ASSERT_EQ (StartMultiport (4, { 0, 1 }), EFI_SUCCESS);
+  EXPECT_EQ (mDevice.TimesOpened[0], 1U);
+  EXPECT_EQ (mDevice.TimesOpened[1], 0U);
+
+  SendControl (0, VIRTIO_SERIAL_PORT_OPEN, 0);
+  SendControl (0, VIRTIO_SERIAL_PORT_OPEN, 1);
+  RunTimer ();
+  EXPECT_EQ (mDevice.TimesOpened[0], 1U);
+  ExpectPortWorks (0);
   Stop ();
 }
 

@@ -476,9 +476,6 @@ VirtioSerialPortSetDeviceOpen (
   VIRTIO_SERIAL_PORT  *Port = Dev->Ports + PortId;
 
   Port->DeviceOpen = (BOOLEAN)Value;
-  if (Port->DeviceOpen) {
-    VirtioSerialTxControl (Dev, PortId, VIRTIO_SERIAL_PORT_OPEN, 1);
-  }
 }
 
 VOID
