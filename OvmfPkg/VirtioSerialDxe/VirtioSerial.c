@@ -293,6 +293,7 @@ VirtioSerialInit (
     (Features & VIRTIO_SERIAL_F_MULTIPORT) ? " multiport" : ""
     ));
 
+  NumRings = 2;
   if (Features & VIRTIO_SERIAL_F_MULTIPORT) {
     Dev->VirtIo->ReadDevice (
                    Dev->VirtIo,
@@ -308,9 +309,9 @@ VirtioSerialInit (
       __LINE__,
       Dev->Config.MaxPorts
       ));
+    NumRings = (MIN (MAX (Dev->Config.MaxPorts, 1), MAX_PORTS) + 1) * 2;
   }
 
-  NumRings = (MIN (MAX (Dev->Config.MaxPorts, 1), MAX_PORTS) + 1) * 2;
   for (Index = 0; Index < NumRings; Index++) {
     Status = VirtioSerialInitRing (
                Dev,
@@ -345,6 +346,13 @@ VirtioSerialInit (
   Status       = Dev->VirtIo->SetDeviceStatus (Dev->VirtIo, NextDevStat);
   if (EFI_ERROR (Status)) {
     goto Failed;
+  }
+
+  if (!(Features & VIRTIO_SERIAL_F_MULTIPORT)) {
+    VirtioSerialPortAdd (Dev, 0);
+    Dev->Ports[0].DeviceOpen = TRUE;
+    VirtioSerialPortSetConsole (Dev, 0);
+    return EFI_SUCCESS;
   }
 
   Dev->VirtIo->SetQueueNotify (Dev->VirtIo, VIRTIO_SERIAL_Q_RX_CTRL);
@@ -411,7 +419,9 @@ VirtioSerialUninit (
 {
   UINT32  PortId;
 
-  gBS->CloseEvent (Dev->Timer);
+  if (Dev->Timer != NULL) {
+    gBS->CloseEvent (Dev->Timer);
+  }
 
   //
   // Reset the virtual device -- see virtio-0.9.5, 2.2.2.1 Device Status. When

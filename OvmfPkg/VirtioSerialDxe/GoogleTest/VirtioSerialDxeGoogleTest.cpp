@@ -797,10 +797,10 @@ protected:
   }
 };
 
-TEST_F (VirtioSerialDxeTest, ControlQueuesWithoutMultiport) {
-  mDevice.Ports      = { 0 };
+TEST_F (VirtioSerialDxeTest, NoMultiport) {
   mDevice.EarlyInput = "early";
-  ASSERT_EQ (Start (0, 4), EFI_SUCCESS);
+  ASSERT_EQ (Start (0, 2), EFI_SUCCESS);
+  EXPECT_EQ (mTimerNotify, nullptr);
   EXPECT_EQ (Read (0), "early");
   ExpectPortWorks (0);
   Stop ();
